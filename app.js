@@ -674,16 +674,10 @@
           <span class="nav-stop-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
           </span>
-          <span class="nav-stop-text">
-            <span class="nav-stop-kicker">Anterior</span>
-            <span class="nav-stop-name">${prevClient ? escapeHtml(prevClient.name) : 'Inicio'}</span>
-          </span>
+          <span class="nav-stop-label">Anterior</span>
         </button>
         <button type="button" class="btn btn-nav-stop btn-nav-next" id="btn-next-stop" ${!nextClient ? 'disabled' : ''}>
-          <span class="nav-stop-text">
-            <span class="nav-stop-kicker">Siguiente</span>
-            <span class="nav-stop-name">${nextClient ? escapeHtml(nextClient.name) : 'Fin'}</span>
-          </span>
+          <span class="nav-stop-label">Siguiente</span>
           <span class="nav-stop-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
           </span>
