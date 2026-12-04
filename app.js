@@ -1294,107 +1294,6 @@
   }
 
   // =========================================================
-  // RENDERING: MODO EDICIÓN — SYNC, EXCEL, PIN & HISTORY
-  // =========================================================
-
-  function renderEditSyncPanel() {
-    const container = el('sync-panel-container');
-
-    container.innerHTML = `
-      <div class="panel-card">
-        <h2>📲 Pasar la Ruta Actualizada al Celular de Papá</h2>
-        <p class="field-hint">
-          Cuando cargues direcciones, descripciones de casas o precios nuevos, mandáselo por WhatsApp en 1 toque:
-        </p>
-        <div class="cash-actions-stack">
-          <button type="button" id="btn-share-whatsapp-link" class="btn btn-success btn-lg">
-            📲 Enviar actualización por WhatsApp
-          </button>
-          <button type="button" id="btn-copy-sync-code" class="btn btn-secondary">
-            📋 Copiar código de ruta (por si la abrís sin internet/link)
-          </button>
-        </div>
-        <div style="margin-top:14px">
-          <label class="field">
-            <span>📥 Si recibiste un código de ruta, pegalo acá para cargarlo:</span>
-            <textarea id="txt-paste-code" rows="2" placeholder="Pegá acá el texto que empieza con PAN1:... o el enlace #r=..."></textarea>
-          </label>
-          <button type="button" id="btn-import-pasted-code" class="btn btn-primary" style="margin-top:8px">Cargar código pegado</button>
-        </div>
-      </div>
-
-      <div class="panel-card">
-        <h2>📊 Excel (CSV) y Respaldo en Archivo</h2>
-        <div class="delivery-actions">
-          <button type="button" id="btn-export-csv" class="btn btn-teal">📥 Descargar Excel (.csv)</button>
-          <label class="btn btn-secondary" style="cursor:pointer">
-            📤 Importar desde Excel (.csv)
-            <input type="file" id="file-import-csv" accept=".csv,.txt" class="hidden" />
-          </label>
-          <button type="button" id="btn-export-json" class="btn btn-secondary">💾 Guardar Respaldo (.json)</button>
-          <label class="btn btn-secondary" style="cursor:pointer">
-            📂 Restaurar Respaldo (.json)
-            <input type="file" id="file-import-json" accept=".json" class="hidden" />
-          </label>
-        </div>
-      </div>
-
-      <div class="panel-card">
-        <h2>🔠 Tamaño de Letra y 🔒 Protección para Papá</h2>
-        <div class="stat-row">
-          <span>Tamaño de letra en pantalla:</span>
-          <select id="cfg-font-size" style="max-width:200px">
-            <option value="normal" ${state.settings.fontSize === 'normal' ? 'selected' : ''}>Normal (A)</option>
-            <option value="large" ${state.settings.fontSize === 'large' ? 'selected' : ''}>Grande (A+)</option>
-            <option value="xlarge" ${state.settings.fontSize === 'xlarge' ? 'selected' : ''}>Muy Grande (A++)</option>
-          </select>
-        </div>
-        <label class="toggle-chip" style="margin:12px 0 10px">
-          <input type="checkbox" id="cfg-pin-enabled" ${state.settings.editPinEnabled ? 'checked' : ''} />
-          <span>Pedir clave para entrar a Modo Edición (evita toques por error en la calle)</span>
-        </label>
-        <label class="field" style="max-width:220px">
-          <span>Clave numérica (ej: 1234):</span>
-          <input type="text" id="cfg-pin-value" inputmode="numeric" maxlength="8" value="${escapeHtml(state.settings.editPin || '1234')}" />
-        </label>
-      </div>
-
-      <div class="panel-card">
-        <h2>❓ Cómo poner esta App como Ícono en el Celular de Papá (Gratis)</h2>
-        <ol style="padding-left:20px;margin:0;line-height:1.6">
-          <li>En tu compu, entrá a <strong>app.netlify.com/drop</strong> (o GitHub Pages) y arrastrá toda la carpeta <strong>"Reparto de pan"</strong>. En 10 segundos te da un link web gratis.</li>
-          <li>Mandale ese link a tu papá por WhatsApp. Cuando lo abra en Chrome (Android) o Safari (iPhone), tocá <strong>"Agregar a pantalla de inicio"</strong>.</li>
-          <li>¡Listo! Le queda un ícono en la pantalla como cualquier app, <strong>funciona incluso sin señal en la calle</strong>, y cada vez que vos cambies algo usás el botón verde <em>"Enviar actualización por WhatsApp"</em> de arriba.</li>
-        </ol>
-      </div>
-    `;
-
-    el('btn-share-whatsapp-link').addEventListener('click', () => shareRouteUpdate(true));
-    el('btn-copy-sync-code').addEventListener('click', () => shareRouteUpdate(false));
-    el('btn-import-pasted-code').addEventListener('click', handleManualCodeImport);
-    el('btn-export-csv').addEventListener('click', exportCSV);
-    el('file-import-csv').addEventListener('change', handleCSVFileImport);
-    el('btn-export-json').addEventListener('click', exportJSON);
-    el('file-import-json').addEventListener('change', handleJSONFileImport);
-
-    el('cfg-font-size').addEventListener('change', (e) => {
-      state.settings.fontSize = e.target.value;
-      saveState();
-      applyFontSize(state.settings.fontSize);
-    });
-    el('cfg-pin-enabled').addEventListener('change', (e) => {
-      state.settings.editPinEnabled = e.target.checked;
-      saveState();
-      renderHeader();
-    });
-    el('cfg-pin-value').addEventListener('change', (e) => {
-      state.settings.editPin = e.target.value.trim() || '1234';
-      saveState();
-      showToast('🔒 Clave guardada');
-    });
-  }
-
-  // =========================================================
   // COMPACT SYNC ENCODING / DECODING
   // =========================================================
 
@@ -2201,23 +2100,22 @@
   }
 
   function switchEditTab(etabName) {
-    if (etabName !== 'print' && state.settings.editPinEnabled && !ui.pinUnlocked) {
-      requestEditAccess(() => switchEditTab(etabName));
+    const nextTab = (etabName === 'prices' || etabName === 'print') ? etabName : 'clients';
+    if (nextTab !== 'print' && state.settings.editPinEnabled && !ui.pinUnlocked) {
+      requestEditAccess(() => switchEditTab(nextTab));
       return;
     }
-    ui.editTab = etabName;
+    ui.editTab = nextTab;
     document.querySelectorAll('.edit-tab').forEach((b) => {
-      b.classList.toggle('active', b.dataset.etab === etabName);
+      b.classList.toggle('active', b.dataset.etab === nextTab);
     });
-    el('edit-clients-panel').classList.toggle('hidden', etabName !== 'clients');
-    el('edit-prices-panel').classList.toggle('hidden', etabName !== 'prices');
-    el('edit-sync-panel').classList.toggle('hidden', etabName !== 'sync');
-    el('edit-print-panel').classList.toggle('hidden', etabName !== 'print');
+    el('edit-clients-panel').classList.toggle('hidden', nextTab !== 'clients');
+    el('edit-prices-panel').classList.toggle('hidden', nextTab !== 'prices');
+    el('edit-print-panel').classList.toggle('hidden', nextTab !== 'print');
 
-    if (etabName === 'clients') renderEditClientsPanel();
-    else if (etabName === 'prices') renderEditPricesPanel();
-    else if (etabName === 'sync') renderEditSyncPanel();
-    else if (etabName === 'print') renderPrintCenter();
+    if (nextTab === 'clients') renderEditClientsPanel();
+    else if (nextTab === 'prices') renderEditPricesPanel();
+    else if (nextTab === 'print') renderPrintCenter();
   }
 
   function renderReparto() {

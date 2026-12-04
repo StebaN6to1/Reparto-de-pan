@@ -1,4 +1,4 @@
-const CACHE_NAME = 'reparto-pan-v4';
+const CACHE_NAME = 'reparto-pan-v5';
 const ASSETS = [
   './',
   './index.html',
