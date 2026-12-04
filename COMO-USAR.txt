@@ -1,0 +1,17 @@
+GUÍA RÁPIDA — REPARTO DE PAN
+==============================
+
+1. PARA ABRIRLO EN TU COMPUTADORA (AHORA MISMO):
+   - Hacé doble clic en el archivo "index.html".
+   - Se abre directo en Chrome o Edge, sin instalar nada y sin internet.
+
+2. QUÉ TIENE CADA PESTAÑA:
+   - 📍 Ruta: guía parada por parada con el color de cada panadería, dirección, descripción de la casa, Google Maps, cantidades y botones de cobro/no pago, más Elegir y Reiniciar día arriba.
+   - 💳 Deudas: listado de la deuda de cada cliente para cobrar abonos o ajustar el monto.
+   - ✏️ Editar: cargar direcciones, descripciones de casas, mover clientes con Subir/Bajar en el orden real de la calle, actualizar precios e imprimir hojas de ruta.
+
+3. PARA PONERLO COMO APP EN EL CELULAR DE TU PAPÁ (GRATIS):
+   - Entrá desde la compu a https://app.netlify.com/drop (o GitHub Pages).
+   - Arrastrá toda esta carpeta ("Reparto de pan") adentro de esa página.
+   - Mandale el enlace a tu papá por WhatsApp, abrilo en Chrome (Android) o Safari (iPhone) y tocá "Agregar a pantalla de inicio".
+   - ¡Listo! Le queda como app, funciona incluso sin señal en la calle y abre Google Maps directo a cada cliente.

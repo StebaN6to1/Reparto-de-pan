@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#B45309" />
+  <title>Reparto de Pan — Guía de Ruta</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="font-large">
+  <div id="app-shell">
+    <!-- HEADER -->
+    <header class="app-header no-print">
+      <div class="header-top">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">🥖</span>
+          <h1 class="brand-title">Reparto de Pan</h1>
+        </div>
+        <div class="header-actions">
+          <button type="button" id="btn-open-print" class="btn btn-outline-light btn-sm" title="Imprimir">🖨️</button>
+          <button type="button" id="btn-toggle-mode" class="btn btn-mode btn-sm">✏️ Editar</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- INCOMING LINK UPDATE BANNER -->
+    <div id="import-banner" class="import-banner hidden no-print" role="alert">
+      <div class="import-banner-content">
+        <div>
+          <strong>📥 ¡Llegó una ruta actualizada!</strong>
+          <p id="import-banner-desc">¿Querés cargar los clientes, precios y direcciones nuevos?</p>
+        </div>
+        <div class="import-banner-actions">
+          <button type="button" id="btn-confirm-url-import" class="btn btn-success btn-lg">✅ Sí, actualizar</button>
+          <button type="button" id="btn-cancel-url-import" class="btn btn-secondary">Cancelar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOAST / UNDO NOTIFICATION -->
+    <div id="toast-banner" class="toast-banner hidden no-print" role="status" aria-live="polite">
+      <span id="toast-message"></span>
+      <button type="button" id="btn-toast-undo" class="btn btn-toast-undo hidden">↩️ Deshacer</button>
+    </div>
+
+    <!-- =========================================================
+         MODO PAPÁ (REPARTO)
+    ========================================================== -->
+    <main id="reparto-view" class="main-content no-print">
+      <!-- Navigation Tabs for Dad -->
+      <nav class="reparto-tabs" aria-label="Secciones de reparto">
+        <button type="button" class="reparto-tab active" data-tab="guided">📍 Ruta</button>
+        <button type="button" class="reparto-tab" data-tab="debts">💳 Deudas</button>
+      </nav>
+
+      <!-- TAB 1: GUIDED STOP BY STOP -->
+      <section id="guided-panel" class="tab-panel active">
+        <div class="route-strip">
+          <div class="compact-top-row">
+            <div class="progress-info-inline">
+              <strong id="progress-label">Parada 1 de 25</strong>
+            </div>
+            <div class="compact-btn-group">
+              <button type="button" id="btn-jump-stop" class="btn-link-pill">🔎 Elegir</button>
+              <button type="button" id="btn-reset-day-top" class="btn-link-pill">🔄 Reiniciar día</button>
+            </div>
+          </div>
+          <div class="progress-track">
+            <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div id="guided-card-container"></div>
+      </section>
+
+      <!-- TAB 2: CLIENT DEBTS -->
+      <section id="debts-panel" class="tab-panel hidden">
+        <div id="debts-panel-container"></div>
+      </section>
+    </main>
+
+    <!-- =========================================================
+         MODO EDICIÓN (ADMIN / HIJO)
+    ========================================================== -->
+    <main id="edicion-view" class="main-content hidden no-print">
+      <nav class="edit-tabs" aria-label="Secciones de edición">
+        <button type="button" class="edit-tab active" data-etab="clients">👥 Clientes y Ruta</button>
+        <button type="button" class="edit-tab" data-etab="prices">🥖 Precios y Panaderías</button>
+        <button type="button" class="edit-tab" data-etab="sync">📲 Pasar a Papá / Excel</button>
+        <button type="button" class="edit-tab" data-etab="print">🖨️ Imprimir</button>
+      </nav>
+
+      <!-- EDIT TAB 1: CLIENTS -->
+      <section id="edit-clients-panel" class="edit-panel active">
+        <div class="edit-toolbar">
+          <button type="button" id="btn-add-client" class="btn btn-primary btn-lg">➕ Agregar Cliente</button>
+          <input type="search" id="edit-client-search" class="big-input" placeholder="🔍 Buscar cliente..." />
+          <select id="edit-bakery-filter" class="big-select"></select>
+        </div>
+        <p class="helper-note">
+          💡 Usá <strong>⬆️ Subir</strong> y <strong>⬇️ Bajar</strong> para poner a los clientes en el <strong>orden real de la calle</strong> (aunque les lleves pan de distintas panaderías).
+        </p>
+        <div id="edit-clients-list" class="edit-clients-list"></div>
+      </section>
+
+      <!-- EDIT TAB 2: PRICES & PRODUCTS -->
+      <section id="edit-prices-panel" class="edit-panel hidden">
+        <div id="prices-editor-container"></div>
+      </section>
+
+      <!-- EDIT TAB 3: SYNC / BACKUP / SETTINGS -->
+      <section id="edit-sync-panel" class="edit-panel hidden">
+        <div id="sync-panel-container"></div>
+      </section>
+
+      <!-- EDIT TAB 4: PRINT CENTER -->
+      <section id="edit-print-panel" class="edit-panel hidden">
+        <div id="print-center-container"></div>
+      </section>
+    </main>
+
+    <!-- =========================================================
+         MODALS
+    ========================================================== -->
+    <!-- Client Editor Modal -->
+    <div id="client-modal" class="modal hidden no-print" role="dialog" aria-modal="true" aria-labelledby="client-modal-title">
+      <div class="modal-backdrop" data-close-modal="client-modal"></div>
+      <div class="modal-card modal-large">
+        <div class="modal-header">
+          <h2 id="client-modal-title">Editar Cliente</h2>
+          <button type="button" class="btn-close-modal" data-close-modal="client-modal" aria-label="Cerrar">✕</button>
+        </div>
+        <form id="client-form" class="modal-body">
+          <input type="hidden" id="cf-id" />
+
+          <fieldset class="form-section">
+            <legend>1. Datos del Cliente y Panadería</legend>
+            <div class="form-grid">
+              <label class="field">
+                <span>Nombre o Negocio *</span>
+                <input type="text" id="cf-name" required placeholder="Ej: Carnicería Don José" />
+              </label>
+              <label class="field">
+                <span>Panadería que le provee</span>
+                <select id="cf-bakery"></select>
+              </label>
+              <label class="field field-full">
+                <span>Teléfono / WhatsApp</span>
+                <input type="tel" id="cf-phone" placeholder="Ej: 1122334455" />
+              </label>
+            </div>
+          </fieldset>
+
+          <fieldset class="form-section">
+            <legend>2. Dirección y Cómo Reconocer la Casa</legend>
+            <div class="form-grid">
+              <label class="field field-full">
+                <span>Dirección (calle, altura, barrio/localidad)</span>
+                <input type="text" id="cf-address" placeholder="Ej: Av. San Martín 452, Barrio Centro" />
+              </label>
+              <label class="field field-full">
+                <span>Descripción de la casa / Local (muy útil para papá)</span>
+                <textarea id="cf-house" rows="2" placeholder="Ej: Casa rejas verdes, portón de chapa marrón, al lado del kiosco. Tocar bocina 2 veces."></textarea>
+              </label>
+              <div class="field field-full gps-row">
+                <div class="gps-inputs">
+                  <label class="field">
+                    <span>Ubicación GPS (opcional, exacto a la puerta)</span>
+                    <input type="text" id="cf-coords" placeholder="Ej: -34.6037, -58.3816 o link de Maps" />
+                  </label>
+                </div>
+                <button type="button" id="btn-get-gps" class="btn btn-info">
+                  📍 Guardar mi ubicación GPS actual
+                </button>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="form-section">
+            <legend>3. Características del Cliente y Avisos</legend>
+            <p class="field-hint">Tocá las etiquetas que apliquen para que papá las vea en grande:</p>
+            <div id="cf-tags-container" class="tag-picker"></div>
+            <label class="field field-full">
+              <span>Notas / Características especiales (horarios, carácter, preferencias)</span>
+              <textarea id="cf-notes" rows="2" placeholder="Ej: Llegar antes de las 9:30. Quiere pan bien cocido. Si no atiende dejar en el canasto."></textarea>
+            </label>
+          </fieldset>
+
+          <fieldset class="form-section">
+            <legend>4. Pedido Habitual y Precios de este Cliente</legend>
+            <div class="form-grid">
+              <label class="field field-full">
+                <span>Tipo de pan (leña / rotativo)</span>
+                <select id="cf-bread-type">
+                  <option value="">Sin especificar</option>
+                  <option value="lena">Pan de leña</option>
+                  <option value="rotativo">Pan rotativo</option>
+                  <option value="ambos">Pan de leña y rotativo</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Pan habitual (kg / unid)</span>
+                <input type="number" id="cf-pan-qty" min="0" step="0.5" />
+              </label>
+              <label class="field">
+                <span>Precio Pan ($)</span>
+                <input type="number" id="cf-pan-price" min="0" step="50" />
+              </label>
+              <label class="field">
+                <span>Facturas habituales (docenas)</span>
+                <input type="number" id="cf-fact-qty" min="0" step="0.5" />
+              </label>
+              <label class="field">
+                <span>Precio Facturas ($ / doc)</span>
+                <input type="number" id="cf-fact-price" min="0" step="100" />
+              </label>
+            </div>
+
+            <div class="extra-items-edit">
+              <div class="subsection-head">
+                <strong>Otros productos habituales (opcional)</strong>
+                <button type="button" id="btn-add-client-extra" class="btn btn-sm btn-secondary">➕ Agregar producto</button>
+              </div>
+              <div id="cf-extras-list"></div>
+            </div>
+
+            <div class="days-config">
+              <label class="toggle-chip">
+                <input type="checkbox" id="cf-all-days" checked />
+                <span>Repartir todos los días</span>
+              </label>
+              <div id="cf-days-picker" class="days-picker hidden"></div>
+            </div>
+          </fieldset>
+
+          <fieldset class="form-section">
+            <legend>5. Deuda / Cuenta Corriente</legend>
+            <div class="form-grid">
+              <label class="field">
+                <span>Deuda actual acumulada ($)</span>
+                <input type="number" id="cf-debt" min="0" step="100" />
+              </label>
+              <label class="field">
+                <span>Nota sobre la deuda</span>
+                <input type="text" id="cf-debt-note" placeholder="Ej: Paga los viernes / Viene de semana pasada" />
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary btn-lg" data-close-modal="client-modal">Cancelar</button>
+            <button type="submit" class="btn btn-success btn-lg">💾 Guardar Cliente</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Quick Stop Selector Modal -->
+    <div id="jump-modal" class="modal hidden no-print" role="dialog" aria-modal="true" aria-labelledby="jump-modal-title">
+      <div class="modal-backdrop" data-close-modal="jump-modal"></div>
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="jump-modal-title">🔎 Elegir Parada</h2>
+          <button type="button" class="btn-close-modal" data-close-modal="jump-modal" aria-label="Cerrar">✕</button>
+        </div>
+        <div class="modal-body">
+          <input type="search" id="jump-search" class="big-input" placeholder="Buscar nombre..." />
+          <div id="jump-list" class="jump-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Debt Payment Modal -->
+    <div id="debt-modal" class="modal hidden no-print" role="dialog" aria-modal="true" aria-labelledby="debt-modal-title">
+      <div class="modal-backdrop" data-close-modal="debt-modal"></div>
+      <div class="modal-card modal-small">
+        <div class="modal-header">
+          <h2 id="debt-modal-title">💵 Cobrar Deuda / Abono</h2>
+          <button type="button" class="btn-close-modal" data-close-modal="debt-modal" aria-label="Cerrar">✕</button>
+        </div>
+        <div class="modal-body">
+          <p id="debt-modal-client" class="debt-modal-client"></p>
+          <p id="debt-modal-current" class="debt-modal-current"></p>
+          <div class="quick-amounts">
+            <button type="button" id="btn-debt-full" class="btn btn-success">Paga TODO</button>
+            <button type="button" id="btn-debt-half" class="btn btn-secondary">Paga la MITAD</button>
+          </div>
+          <label class="field">
+            <span>Monto que entregó ($):</span>
+            <input type="number" id="debt-pay-amount" class="big-input" min="0" step="100" />
+          </label>
+          <div class="field">
+            <span>¿Cómo pagó?</span>
+            <div class="pay-method-row">
+              <label class="radio-card">
+                <input type="radio" name="debt-method" value="cash" checked />
+                <span>💵 Efectivo</span>
+              </label>
+              <label class="radio-card">
+                <input type="radio" name="debt-method" value="transfer" />
+                <span>📱 Transferencia</span>
+              </label>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="debt-modal">Cancelar</button>
+          <button type="button" id="btn-confirm-debt-pay" class="btn btn-success btn-lg">✅ Confirmar Pago</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PIN Lock Modal -->
+    <div id="pin-modal" class="modal hidden no-print" role="dialog" aria-modal="true" aria-labelledby="pin-modal-title">
+      <div class="modal-backdrop" data-close-modal="pin-modal"></div>
+      <div class="modal-card modal-small">
+        <div class="modal-header">
+          <h2 id="pin-modal-title">🔒 Clave de Modo Edición</h2>
+          <button type="button" class="btn-close-modal" data-close-modal="pin-modal" aria-label="Cerrar">✕</button>
+        </div>
+        <div class="modal-body">
+          <p>Ingresá la clave de 4 números para editar clientes o precios:</p>
+          <input type="password" id="pin-input" class="big-input pin-input" inputmode="numeric" maxlength="8" placeholder="••••" />
+          <p id="pin-error" class="error-text hidden">Clave incorrecta. Probá de nuevo.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="pin-modal">Volver al Reparto</button>
+          <button type="button" id="btn-unlock-pin" class="btn btn-primary btn-lg">🔓 Entrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRINTABLE OUTPUT AREA -->
+  <section id="print-area" class="print-only-area"></section>
+
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
