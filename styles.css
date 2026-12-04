@@ -785,26 +785,92 @@ input:focus, select:focus, textarea:focus {
 /* Prev / Next Navigation Footer */
 .stop-nav-footer {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px;
-  margin-top: 14px;
+  margin-top: 16px;
 }
 .btn-nav-stop {
-  min-height: 50px;
-  font-size: 0.95rem;
-  background: var(--surface);
-  border: 1.5px solid var(--border);
-  color: var(--text);
-  box-shadow: var(--shadow-sm);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 64px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: #FFFFFF;
+  border: 2px solid #CBD5E1;
+  color: #0F172A;
+  box-shadow: 0 6px 14px -4px rgba(15, 23, 42, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  min-width: 0;
+  transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.btn-nav-stop:not(:disabled):hover {
+  border-color: #94A3B8;
+  box-shadow: 0 10px 20px -6px rgba(15, 23, 42, 0.16);
+}
+.btn-nav-stop:not(:disabled):active {
+  transform: translateY(1px) scale(0.99);
+}
+.btn-nav-stop:disabled {
+  opacity: 0.42;
+  cursor: default;
+  box-shadow: none;
+}
+.btn-nav-prev {
+  text-align: left;
+}
+.btn-nav-next {
+  text-align: right;
+  background: linear-gradient(180deg, #1E293B 0%, #0F172A 100%);
+  border-color: #0F172A;
+  color: #FFFFFF;
+  box-shadow: 0 12px 24px -8px rgba(15, 23, 42, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.btn-nav-next:not(:disabled):hover {
+  border-color: #334155;
+  box-shadow: 0 14px 28px -8px rgba(15, 23, 42, 0.55);
+}
+.nav-stop-icon {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #F1F5F9;
+  color: #1E293B;
+}
+.btn-nav-next .nav-stop-icon {
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+}
+.nav-stop-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.nav-stop-kicker {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748B;
+  line-height: 1;
+}
+.btn-nav-next .nav-stop-kicker {
+  color: #CBD5E1;
+}
+.nav-stop-name {
+  font-size: 1.08rem;
+  font-weight: 900;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.btn-nav-next {
-  background: #111827;
-  color: #FFF;
-  border-color: #111827;
-  box-shadow: 0 6px 16px -4px rgba(17, 24, 39, 0.25);
 }
 
 /* =========================================================
