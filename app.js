@@ -431,6 +431,50 @@
       </div>
     `).join('');
 
+    const hasPanOrder = Number(order.panQty) > 0;
+    const hasFactOrder = Number(order.factQty) > 0 || Number(current.factQty) > 0;
+    const hasExtrasOrder = (order.extras || []).length > 0;
+    const noOrderToday = !hasPanOrder && !hasFactOrder && !hasExtrasOrder;
+
+    const orderBoxHtml = noOrderToday
+      ? `
+        <div class="order-box">
+          <div class="order-no-delivery">
+            <span class="order-no-delivery-text">Hoy no lleva</span>
+          </div>
+        </div>
+      `
+      : `
+        <div class="order-box">
+          <div class="product-stepper-row">
+            <div class="product-info">
+              <span class="product-name">🥖 ${escapeHtml(getBreadTypeLabel(current.breadType))}</span>
+              <span class="product-unit-price">${formatCurrency(current.panPrice)} c/kg</span>
+            </div>
+            ${hasPanOrder
+              ? `<span class="order-qty-readonly">${formatQty(order.panQty)} Kg</span>`
+              : '<span class="order-no-pan-badge">Hoy no lleva</span>'}
+          </div>
+
+          ${hasFactOrder ? `
+            <div class="product-stepper-row">
+              <div class="product-info">
+                <span class="product-name">🥐 Facturas</span>
+                <span class="product-unit-price">${formatCurrency(current.factPrice)} c/doc</span>
+              </div>
+              <span class="order-qty-readonly">${formatQty(order.factQty)} doc</span>
+            </div>
+          ` : ''}
+
+          ${extrasRowsHtml}
+
+          <div class="order-total-bar">
+            <span class="order-total-label">Total a cobrar</span>
+            <span class="order-total-amount">${formatCurrency(orderTotal)}</span>
+          </div>
+        </div>
+      `;
+
     const deliveryBlockHtml = delivery
       ? ''
       : `
@@ -463,36 +507,7 @@
         ${locationHtml}
         ${notesHtml}
         ${contactHtml}
-
-        <div class="order-box">
-          ${(order.panQty > 0 || current.panQty > 0) ? `
-            <div class="product-stepper-row">
-              <div class="product-info">
-                <span class="product-name">🥖 ${escapeHtml(getBreadTypeLabel(current.breadType))}</span>
-                <span class="product-unit-price">${formatCurrency(current.panPrice)} c/kg</span>
-              </div>
-              <span class="order-qty-readonly">${formatQty(order.panQty)} Kg</span>
-            </div>
-          ` : ''}
-
-          ${(order.factQty > 0 || current.factQty > 0 || (order.panQty === 0 && current.panQty === 0)) ? `
-            <div class="product-stepper-row">
-              <div class="product-info">
-                <span class="product-name">🥐 Facturas</span>
-                <span class="product-unit-price">${formatCurrency(current.factPrice)} c/doc</span>
-              </div>
-              <span class="order-qty-readonly">${formatQty(order.factQty)} doc</span>
-            </div>
-          ` : ''}
-
-          ${extrasRowsHtml}
-
-          <div class="order-total-bar">
-            <span class="order-total-label">Total a cobrar</span>
-            <span class="order-total-amount">${formatCurrency(orderTotal)}</span>
-          </div>
-        </div>
-
+        ${orderBoxHtml}
         ${deliveryBlockHtml}
       </article>
 
@@ -727,7 +742,9 @@
         <div class="ecc-info">
           <p class="ecc-title">#${c.order} · ${escapeHtml(c.name)} ${getBakeryBadgeHtml(c.bakeryId)}</p>
           <p class="ecc-meta">
-            🥖 ${formatQty(c.panQty)} kg × ${formatCurrency(c.panPrice)}
+            ${Number(c.panQty) > 0
+              ? `🥖 ${formatQty(c.panQty)} kg × ${formatCurrency(c.panPrice)}`
+              : '<strong class="ecc-no-pan">🥖 Hoy no lleva</strong>'}
             ${c.factQty > 0 ? ` | 🥐 ${formatQty(c.factQty)} doc × ${formatCurrency(c.factPrice)}` : ''}
             ${c.debt > 0 ? ` | <strong style="color:#B91C1C">Debe: ${formatCurrency(c.debt)}</strong>` : ''}
           </p>

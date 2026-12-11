@@ -737,6 +737,34 @@ input:focus, select:focus, textarea:focus {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
 }
+.order-no-delivery {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #F1F5F9;
+  border: 1.5px dashed #CBD5E1;
+}
+.order-no-delivery-text {
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: #334155;
+  letter-spacing: -0.015em;
+}
+.order-no-pan-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  border-radius: 99px;
+  background: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  color: #334155;
+  font-size: 0.84rem;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 
 /* Delivery Action Grid */
 .delivery-actions {
@@ -967,6 +995,7 @@ input:focus, select:focus, textarea:focus {
 .ecc-info { flex: 1 1 260px; }
 .ecc-title { font-weight: 800; font-size: 1.05rem; margin: 0 0 4px; }
 .ecc-meta { font-size: 0.86rem; color: var(--text-muted); margin: 0; }
+.ecc-no-pan { color: #334155; font-weight: 800; }
 .ecc-actions {
   display: flex;
   flex-wrap: nowrap;
