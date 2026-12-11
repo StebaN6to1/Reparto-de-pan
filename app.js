@@ -7,8 +7,6 @@
 
   const {
     STORAGE_KEY,
-    DAYS_OF_WEEK,
-    PRESET_TRAITS,
     createSeedState,
     getTodayDateKey,
     formatCurrency,
@@ -20,22 +18,13 @@
     mode: 'reparto', // 'reparto' | 'edicion'
     pinUnlocked: false,
     repartoTab: 'guided', // 'guided' | 'debts'
-    editTab: 'clients', // 'clients' | 'prices' | 'sync' | 'print'
+    editTab: 'clients', // 'clients' | 'prices'
     guidedBakery: 'all',
     selectedDay: String(new Date().getDay()), // 'all' or '0'..'6'
     onlyPending: false,
     currentClientId: null,
-    debtSearch: '',
-    debtShowAll: false,
     editingDebtClientId: null,
-    editSearch: '',
     editBakery: 'all',
-    printTemplate: 'route', // 'route' | 'prices' | 'debts'
-    printBakery: 'all',
-    printGroupBy: 'route', // 'route' | 'bakery'
-    printIncludeLocation: true,
-    printIncludeNotes: true,
-    printOnlyToday: false,
     lastUndo: null,
     debtModalClientId: null,
     pendingUrlImportState: null
@@ -280,140 +269,6 @@
     return String(phone || '').replace(/[^\d+]/g, '');
   }
 
-  function getSummaryMetrics() {
-    const activeDay = ui.selectedDay;
-    const activeClients = state.clients.filter((c) => clientMatchesDay(c, activeDay));
-
-    const bakeryLoads = {};
-    state.bakeries.forEach((b) => {
-      bakeryLoads[b.id] = {
-        id: b.id,
-        name: b.name,
-        color: b.color || 'amber',
-        costPerPan: Number(b.costPerPan) || 0,
-        plannedPan: 0,
-        deliveredPan: 0,
-        plannedSales: 0,
-        deliveredSales: 0,
-        costToPay: 0
-      };
-    });
-
-    let plannedPanTotal = 0;
-    let plannedFactTotal = 0;
-    const plannedExtras = {};
-
-    let deliveredPanTotal = 0;
-    let deliveredFactTotal = 0;
-    let cashSales = 0;
-    let transferSales = 0;
-    let fiadoSales = 0;
-    let deliveredCount = 0;
-    let skippedCount = 0;
-
-    activeClients.forEach((c) => {
-      const o = getEffectiveOrder(c);
-      plannedPanTotal += o.panQty;
-      plannedFactTotal += o.factQty;
-      if (bakeryLoads[c.bakeryId]) {
-        bakeryLoads[c.bakeryId].plannedPan += o.panQty;
-        bakeryLoads[c.bakeryId].plannedSales += computeOrderTotal(c, o);
-      }
-      (o.extras || []).forEach((ex) => {
-        if (ex.qty > 0) plannedExtras[ex.name] = (plannedExtras[ex.name] || 0) + ex.qty;
-      });
-    });
-
-    state.clients.forEach((c) => {
-      const del = state.today.deliveries[c.id];
-      if (!del) return;
-      if (del.status === 'skipped') {
-        skippedCount++;
-        return;
-      }
-      deliveredCount++;
-      deliveredPanTotal += Number(del.panQty) || 0;
-      deliveredFactTotal += Number(del.factQty) || 0;
-      if (bakeryLoads[c.bakeryId]) {
-        bakeryLoads[c.bakeryId].deliveredPan += Number(del.panQty) || 0;
-        bakeryLoads[c.bakeryId].deliveredSales += Number(del.total) || 0;
-      }
-
-      if (del.status === 'paid') {
-        if (del.method === 'transfer') transferSales += del.total;
-        else cashSales += del.total;
-      } else if (del.status === 'fiado') {
-        fiadoSales += del.total;
-      }
-    });
-
-    let cashDebtPay = 0;
-    let transferDebtPay = 0;
-    state.today.debtPayments.forEach((p) => {
-      if (p.method === 'transfer') transferDebtPay += p.amount;
-      else cashDebtPay += p.amount;
-    });
-
-    const totalSold = cashSales + transferSales + fiadoSales;
-    const totalCashInHand = cashSales + cashDebtPay;
-    const totalTransfers = transferSales + transferDebtPay;
-    const totalCollected = totalCashInHand + totalTransfers;
-
-    const useDelivered = deliveredCount > 0;
-    let bakeryPanCost = 0;
-    Object.values(bakeryLoads).forEach((bl) => {
-      const kg = useDelivered ? bl.deliveredPan : bl.plannedPan;
-      bl.costToPay = Math.round(kg * bl.costPerPan);
-      bakeryPanCost += bl.costToPay;
-    });
-
-    const factCost = Math.round(
-      (useDelivered ? deliveredFactTotal : plannedFactTotal) * (Number(state.settings.facturasCostPerDoc) || 0)
-    );
-    const expense = Number(state.settings.dailyExpense) || 0;
-    const totalBakeryAndExpense = Math.round(bakeryPanCost + factCost + expense);
-
-    const baseSalesForProfit = useDelivered
-      ? totalSold
-      : activeClients.reduce((s, c) => s + computeOrderTotal(c), 0);
-    const estimatedProfit = Math.round(baseSalesForProfit - totalBakeryAndExpense);
-
-    const loadedPan = Number(state.today.loadedPanKg) || 0;
-    const remainingPan = Math.max(0, loadedPan - deliveredPanTotal);
-    const totalDebtsOwed = state.clients.reduce((s, c) => s + (Number(c.debt) || 0), 0);
-
-    return {
-      activeClientsCount: activeClients.length,
-      deliveredCount,
-      skippedCount,
-      bakeryLoads: Object.values(bakeryLoads),
-      plannedPanTotal,
-      plannedFactTotal,
-      plannedExtras,
-      deliveredPanTotal,
-      deliveredFactTotal,
-      loadedPan,
-      remainingPan,
-      cashSales,
-      transferSales,
-      fiadoSales,
-      cashDebtPay,
-      transferDebtPay,
-      totalCashInHand,
-      totalTransfers,
-      totalCollected,
-      totalSold,
-      useDelivered,
-      bakeryPanCost: Math.round(bakeryPanCost),
-      factCost,
-      expense,
-      totalBakeryAndExpense,
-      estimatedProfit,
-      halfProfit: Math.round(estimatedProfit / 2),
-      totalDebtsOwed
-    };
-  }
-
   // =========================================================
   // RENDERING: HEADER & SELECTS
   // =========================================================
@@ -576,35 +431,8 @@
       </div>
     `).join('');
 
-    const debtVisible = current.debt > 0 || (current.debtNote && current.debtNote.trim());
-    const debtHtml = debtVisible
-      ? `
-        <div class="debt-box">
-          <div class="debt-header">
-            <span class="debt-title">💳 DEBE DE ANTES (Fiado)</span>
-            <span class="debt-amount">${formatCurrency(current.debt)}</span>
-          </div>
-          ${current.debtNote ? `<div style="font-weight:700;color:#7F1D1D">📌 ${escapeHtml(current.debtNote)}</div>` : ''}
-          ${current.debt > 0 ? `
-            <div class="debt-grand-total">
-              Pedido de hoy (${formatCurrency(orderTotal)}) + Deuda (${formatCurrency(current.debt)}) = <strong>${formatCurrency(orderTotal + current.debt)}</strong>
-            </div>
-            <button type="button" class="btn btn-success" id="btn-open-debt-modal">💵 Cobrar deuda / Anotar abono</button>
-          ` : ''}
-        </div>
-      `
-      : '';
-
     const deliveryBlockHtml = delivery
-      ? `
-        <div class="delivery-done-banner ${delivery.status === 'fiado' ? 'fiado' : delivery.status === 'skipped' ? 'skipped' : ''}">
-          <span>
-            ${delivery.status === 'paid' ? `✅ Marcado: PAGÓ EFECTIVO — ${formatCurrency(delivery.total)}` : ''}
-            ${delivery.status === 'fiado' ? `📝 Marcado: NO PAGÓ — Se sumaron ${formatCurrency(delivery.debtAdded)} a su deuda` : ''}
-          </span>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-undo-current-delivery">🔄 Cambiar</button>
-        </div>
-      `
+      ? ''
       : `
         <div class="delivery-actions">
           <button type="button" class="btn btn-success btn-delivery" id="btn-mark-cash">✅ Pagó efectivo</button>
@@ -665,7 +493,6 @@
           </div>
         </div>
 
-        ${debtHtml}
         ${deliveryBlockHtml}
       </article>
 
@@ -691,17 +518,9 @@
       });
     });
 
-    if (el('btn-open-debt-modal')) {
-      el('btn-open-debt-modal').addEventListener('click', () => openDebtModal(current.id));
-    }
-
     if (el('btn-mark-cash')) {
       el('btn-mark-cash').addEventListener('click', () => recordDelivery(current, 'paid', 'cash', filtered));
       el('btn-mark-fiado').addEventListener('click', () => recordDelivery(current, 'fiado', null, filtered));
-    }
-
-    if (el('btn-undo-current-delivery')) {
-      el('btn-undo-current-delivery').addEventListener('click', () => undoDelivery(current.id));
     }
 
     if (prevClient) {
@@ -790,20 +609,8 @@
     const container = el('debts-panel-container');
     const debtorsAll = state.clients.filter((c) => (Number(c.debt) || 0) > 0 || (c.debtNote && c.debtNote.trim()));
     const totalOwed = state.clients.reduce((sum, c) => sum + (Number(c.debt) || 0), 0);
-    const term = ui.debtSearch.trim().toLowerCase();
 
-    const listClients = state.clients.filter((c) => {
-      if (!ui.debtShowAll && !((Number(c.debt) || 0) > 0 || (c.debtNote && c.debtNote.trim()))) {
-        return false;
-      }
-      if (term) {
-        const hay = `${c.name} ${c.alias} ${getClientBakeryName(c.bakeryId)} ${c.debtNote || ''}`.toLowerCase();
-        if (!hay.includes(term)) return false;
-      }
-      return true;
-    });
-
-    const rowsHtml = listClients.map((c) => {
+    const rowsHtml = debtorsAll.map((c) => {
       const debtVal = Number(c.debt) || 0;
       const isEditing = ui.editingDebtClientId === c.id;
       return `
@@ -842,38 +649,10 @@
         </div>
       </div>
 
-      <div class="list-controls">
-        <input type="search" id="debt-search-input" class="big-input" value="${escapeHtml(ui.debtSearch)}" placeholder="🔍 Buscar cliente en deudas..." />
-        <div class="filter-pills">
-          <button type="button" class="pill ${!ui.debtShowAll ? 'active' : ''}" id="btn-debt-only">Solo con deuda</button>
-          <button type="button" class="pill ${ui.debtShowAll ? 'active' : ''}" id="btn-debt-all">Todos los clientes</button>
-        </div>
-      </div>
-
       <div class="route-list">
-        ${rowsHtml || '<div class="panel-card">No hay deudas registradas con este filtro.</div>'}
+        ${rowsHtml || '<div class="panel-card">No hay deudas registradas.</div>'}
       </div>
     `;
-
-    el('debt-search-input').addEventListener('input', (e) => {
-      ui.debtSearch = e.target.value;
-      const pos = e.target.selectionStart;
-      renderDebtsPanel();
-      const inp = el('debt-search-input');
-      if (inp) {
-        inp.focus();
-        if (typeof pos === 'number') inp.setSelectionRange(pos, pos);
-      }
-    });
-
-    el('btn-debt-only').addEventListener('click', () => {
-      ui.debtShowAll = false;
-      renderDebtsPanel();
-    });
-    el('btn-debt-all').addEventListener('click', () => {
-      ui.debtShowAll = true;
-      renderDebtsPanel();
-    });
 
     container.querySelectorAll('[data-debt-pay]').forEach((btn) => {
       btn.addEventListener('click', () => openDebtModal(btn.dataset.debtPay));
@@ -931,14 +710,9 @@
 
   function renderEditClientsPanel() {
     populateBakerySelect(el('edit-bakery-filter'), ui.editBakery, 'Todas las panaderías');
-    const term = ui.editSearch.trim().toLowerCase();
 
     const filtered = state.clients.filter((c) => {
       if (ui.editBakery !== 'all' && c.bakeryId !== ui.editBakery) return false;
-      if (term) {
-        const hay = `${c.name} ${getBreadTypeLabel(c.breadType)} ${getClientBakeryName(c.bakeryId)} ${c.address} ${c.houseDesc} ${c.notes}`.toLowerCase();
-        if (!hay.includes(term)) return false;
-      }
       return true;
     });
 
@@ -964,10 +738,21 @@
           </p>
         </div>
         <div class="ecc-actions">
-          <button type="button" class="btn btn-secondary btn-sm" data-move-up="${escapeHtml(c.id)}" ${idx === 0 ? 'disabled' : ''}>⬆️ Subir</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-move-down="${escapeHtml(c.id)}" ${idx === filtered.length - 1 ? 'disabled' : ''}>⬇️ Bajar</button>
-          <button type="button" class="btn btn-primary btn-sm" data-edit-client="${escapeHtml(c.id)}">✏️ Editar</button>
-          <button type="button" class="btn btn-danger btn-sm" data-delete-client="${escapeHtml(c.id)}">🗑️</button>
+          <div class="ecc-move-pair" role="group" aria-label="Cambiar orden">
+            <button type="button" class="btn-ecc-move" data-move-up="${escapeHtml(c.id)}" aria-label="Subir" title="Subir" ${idx === 0 ? 'disabled' : ''}>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+            </button>
+            <button type="button" class="btn-ecc-move" data-move-down="${escapeHtml(c.id)}" aria-label="Bajar" title="Bajar" ${idx === filtered.length - 1 ? 'disabled' : ''}>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+            </button>
+          </div>
+          <button type="button" class="btn-ecc-edit" data-edit-client="${escapeHtml(c.id)}">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+            <span>Editar</span>
+          </button>
+          <button type="button" class="btn-ecc-del" data-delete-client="${escapeHtml(c.id)}" aria-label="Eliminar ${escapeHtml(c.name)}" title="Eliminar">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+          </button>
         </div>
       </div>
     `).join('');
@@ -1021,141 +806,149 @@
   function renderEditPricesPanel() {
     const container = el('prices-editor-container');
 
-    const bakeryRows = state.bakeries.map((b, idx) => `
-      <div class="stat-row">
-        <div style="flex:1;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <input type="text" data-bakery-name="${idx}" value="${escapeHtml(b.name)}" style="max-width:210px" />
-          <select data-bakery-color="${idx}" style="max-width:130px">
-            <option value="amber" ${b.color === 'amber' ? 'selected' : ''}>🟠 Naranja</option>
-            <option value="blue" ${b.color === 'blue' ? 'selected' : ''}>🔵 Azul</option>
-            <option value="purple" ${b.color === 'purple' ? 'selected' : ''}>🟣 Violeta</option>
-            <option value="teal" ${b.color === 'teal' ? 'selected' : ''}>🟢 Verde</option>
+    const bakeryRows = state.bakeries.map((b, idx) => {
+      const color = b.color || 'amber';
+      return `
+        <div class="bakery-edit-row">
+          <div class="bakery-name-cell">
+            <span class="bakery-dot dot-${escapeHtml(color)}" aria-hidden="true"></span>
+            <input type="text" data-bakery-name="${idx}" value="${escapeHtml(b.name)}" aria-label="Nombre panadería" />
+          </div>
+          <select data-bakery-color="${idx}" class="bakery-color-select" aria-label="Color panadería">
+            <option value="amber" ${color === 'amber' ? 'selected' : ''}>Naranja</option>
+            <option value="blue" ${color === 'blue' ? 'selected' : ''}>Azul</option>
+            <option value="purple" ${color === 'purple' ? 'selected' : ''}>Violeta</option>
+            <option value="teal" ${color === 'teal' ? 'selected' : ''}>Verde</option>
           </select>
-          <span>Costo $/kg:</span>
-          <input type="number" data-bakery-cost="${idx}" value="${Number(b.costPerPan) || 0}" class="inline-num-input" min="0" step="50" />
+          <div class="prefix-num-box">
+            <span class="prefix-sym">$</span>
+            <input type="number" data-bakery-cost="${idx}" value="${Number(b.costPerPan) || 0}" class="num-input-compact" min="0" step="50" aria-label="Costo $/kg" />
+          </div>
         </div>
-      </div>
-    `).join('');
+      `;
+    }).join('');
 
-    const catalogRows = state.catalog.map((p, idx) => `
-      <div class="stat-row">
-        <div style="flex:1;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <input type="text" data-cat-name="${idx}" value="${escapeHtml(p.name)}" style="max-width:240px" />
-          <input type="number" data-cat-price="${idx}" value="${Number(p.defaultPrice) || 0}" class="inline-num-input" min="0" step="50" />
-          <button type="button" class="btn btn-danger btn-sm" data-cat-del="${idx}">🗑️</button>
+    const clientPriceCards = state.clients.map((c) => {
+      const color = getClientBakeryColor(c.bakeryId);
+      const total = computeOrderTotal(c);
+      return `
+        <div class="price-client-card pcc-bakery-${escapeHtml(color)}" data-pcc-id="${escapeHtml(c.id)}">
+          <div class="pcc-head">
+            <div class="pcc-identity">
+              <span class="pcc-order-pill pill-${escapeHtml(color)}" data-pcc-order="${escapeHtml(c.id)}">#${c.order}</span>
+              <span class="pcc-title">${escapeHtml(c.name)}</span>
+            </div>
+            <select class="pcc-bakery-select" data-quick-bakery="${escapeHtml(c.id)}" aria-label="Panadería de ${escapeHtml(c.name)}">
+              ${state.bakeries.map((b) => `<option value="${escapeHtml(b.id)}" ${b.id === c.bakeryId ? 'selected' : ''}>${escapeHtml(b.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="pcc-fields">
+            <label class="pcc-field">
+              <span>Tipo pan</span>
+              <select data-quick-bread-type="${escapeHtml(c.id)}">
+                <option value="" ${!c.breadType ? 'selected' : ''}>Sin esp.</option>
+                <option value="lena" ${c.breadType === 'lena' ? 'selected' : ''}>De leña</option>
+                <option value="rotativo" ${c.breadType === 'rotativo' ? 'selected' : ''}>Rotativo</option>
+                <option value="ambos" ${c.breadType === 'ambos' ? 'selected' : ''}>Ambos</option>
+              </select>
+            </label>
+            <label class="pcc-field">
+              <span>Kg</span>
+              <input type="number" data-quick-pan-qty="${escapeHtml(c.id)}" value="${c.panQty}" min="0" step="0.5" />
+            </label>
+            <label class="pcc-field">
+              <span>Precio kg</span>
+              <div class="prefix-num-box pcc-num-box">
+                <span class="prefix-sym">$</span>
+                <input type="number" data-quick-pan-price="${escapeHtml(c.id)}" value="${c.panPrice}" min="0" step="50" />
+              </div>
+            </label>
+          </div>
+          <details class="pcc-fact-details" ${c.factQty > 0 ? 'open' : ''}>
+            <summary class="pcc-footer">
+              <span class="pcc-total" data-pcc-total="${escapeHtml(c.id)}">Pedido: <strong>${formatCurrency(total)}</strong></span>
+              <span class="pcc-fact-chip ${c.factQty > 0 ? 'has-fact' : ''}" data-pcc-fact-chip="${escapeHtml(c.id)}">
+                <span>${c.factQty > 0 ? `Facturas: ${formatQty(c.factQty)} doc` : 'Facturas'}</span>
+                <svg class="pcc-chev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+              </span>
+            </summary>
+            <div class="pcc-fact-fields">
+              <label class="pcc-field">
+                <span>Facturas (doc)</span>
+                <input type="number" data-quick-fact-qty="${escapeHtml(c.id)}" value="${c.factQty}" min="0" step="0.5" />
+              </label>
+              <label class="pcc-field">
+                <span>Precio docena</span>
+                <div class="prefix-num-box pcc-num-box">
+                  <span class="prefix-sym">$</span>
+                  <input type="number" data-quick-fact-price="${escapeHtml(c.id)}" value="${c.factPrice}" min="0" step="100" />
+                </div>
+              </label>
+            </div>
+          </details>
         </div>
-      </div>
-    `).join('');
-
-    const clientPriceRows = state.clients.map((c) => `
-      <tr>
-        <td><strong>#${c.order} ${escapeHtml(c.name)}</strong></td>
-        <td>
-          <select data-quick-bakery="${escapeHtml(c.id)}" style="min-width:130px;padding:6px 8px">
-            ${state.bakeries.map((b) => `<option value="${escapeHtml(b.id)}" ${b.id === c.bakeryId ? 'selected' : ''}>${escapeHtml(b.name)}</option>`).join('')}
-          </select>
-        </td>
-        <td>
-          <select data-quick-bread-type="${escapeHtml(c.id)}" style="min-width:140px;padding:6px 8px">
-            <option value="" ${!c.breadType ? 'selected' : ''}>Pan (sin esp.)</option>
-            <option value="lena" ${c.breadType === 'lena' ? 'selected' : ''}>Pan de leña</option>
-            <option value="rotativo" ${c.breadType === 'rotativo' ? 'selected' : ''}>Pan rotativo</option>
-            <option value="ambos" ${c.breadType === 'ambos' ? 'selected' : ''}>Leña y rotativo</option>
-          </select>
-        </td>
-        <td><input type="number" data-quick-pan-qty="${escapeHtml(c.id)}" value="${c.panQty}" min="0" step="0.5" /></td>
-        <td><input type="number" data-quick-pan-price="${escapeHtml(c.id)}" value="${c.panPrice}" min="0" step="50" /></td>
-        <td><input type="number" data-quick-fact-qty="${escapeHtml(c.id)}" value="${c.factQty}" min="0" step="0.5" /></td>
-        <td><input type="number" data-quick-fact-price="${escapeHtml(c.id)}" value="${c.factPrice}" min="0" step="100" /></td>
-      </tr>
-    `).join('');
+      `;
+    }).join('');
 
     container.innerHTML = `
-      <div class="panel-card">
-        <h2>🏭 Mis Panaderías (Donde comprás el pan)</h2>
-        <p class="field-hint">Poneles el nombre real de cada panadería, el color para que papá distinga las bolsas/canastos, y cuánto te cobran el kilo.</p>
-        ${bakeryRows}
-        <div style="margin-top:10px">
-          <button type="button" id="btn-add-bakery" class="btn btn-secondary btn-sm">➕ Agregar otra panadería</button>
+      <div class="panel-card panel-premium">
+        <div class="section-head-row">
+          <div class="section-head-left">
+            <span class="section-icon-badge" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9h.01"/><path d="M9 13h.01"/><path d="M9 17h.01"/></svg>
+            </span>
+            <div class="section-head-text">
+              <h2>Panaderías y costos</h2>
+              <span class="section-sub">${state.bakeries.length} ${state.bakeries.length === 1 ? 'panadería' : 'panaderías'}</span>
+            </div>
+          </div>
+          <button type="button" id="btn-add-bakery" class="btn-head-add">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            <span>Agregar</span>
+          </button>
         </div>
-        <div class="stat-row" style="margin-top:12px">
-          <span>Costo Facturas ($ / docena):</span>
-          <input type="number" id="cfg-fact-cost" class="inline-num-input" value="${Number(state.settings.facturasCostPerDoc) || 0}" min="0" step="100" />
-        </div>
-        <div class="stat-row">
-          <label class="toggle-chip">
-            <input type="checkbox" id="cfg-split-two" ${state.settings.splitProfitInTwo ? 'checked' : ''} />
-            <span>Mostrar división de ganancia ÷ 2 en el cierre</span>
-          </label>
-        </div>
-      </div>
 
-      <div class="panel-card">
-        <h2>📈 Aumento Rápido de Precios</h2>
-        <p class="field-hint">Cuando sube una panadería, ajustá los precios de sus clientes en un toque (redondeado a $50):</p>
-        <div class="form-grid">
-          <label class="field">
+        <div class="cost-ledger-box">
+          <div class="bakery-edit-head">
             <span>Panadería</span>
-            <select id="bulk-bakery">
-              <option value="all">Todas las panaderías</option>
-              ${state.bakeries.map((b) => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.name)}</option>`).join('')}
-            </select>
+            <span>Color</span>
+            <span style="text-align:right">Costo $/kg</span>
+          </div>
+          <div class="bakery-edit-list">${bakeryRows}</div>
+          <div class="ledger-divider"></div>
+          <label class="fact-cost-row">
+            <div class="fact-cost-label">
+              <span class="fact-cost-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+              </span>
+              <span class="fact-cost-text">
+                <strong>Facturas</strong>
+                <small>Costo por docena</small>
+              </span>
+            </div>
+            <div class="prefix-num-box">
+              <span class="prefix-sym">$</span>
+              <input type="number" id="cfg-fact-cost" class="num-input-compact" value="${Number(state.settings.facturasCostPerDoc) || 0}" min="0" step="100" />
+            </div>
           </label>
-          <label class="field">
-            <span>Producto</span>
-            <select id="bulk-product">
-              <option value="pan">Pan ($/kg)</option>
-              <option value="fact">Facturas ($/doc)</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>Tipo de aumento</span>
-            <select id="bulk-type">
-              <option value="fixed">Sumar monto fijo ($)</option>
-              <option value="percent">Subir porcentaje (%)</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>Valor (ej: 100 o 10)</span>
-            <input type="number" id="bulk-value" value="100" step="10" />
-          </label>
-        </div>
-        <div style="margin-top:12px">
-          <button type="button" id="btn-apply-bulk-price" class="btn btn-primary btn-lg">🚀 Aplicar aumento ahora</button>
         </div>
       </div>
 
-      <div class="panel-card">
-        <h2>📋 Tabla Rápida por Cliente</h2>
-        <div class="price-table-wrap">
-          <table class="price-table">
-            <thead>
-              <tr>
-                <th>Cliente</th>
-                <th>Panadería</th>
-                <th>Tipo Pan</th>
-                <th>Pan (kg)</th>
-                <th>Precio Pan ($)</th>
-                <th>Fact. (doc)</th>
-                <th>Precio Fact. ($)</th>
-              </tr>
-            </thead>
-            <tbody>${clientPriceRows}</tbody>
-          </table>
+      <div class="panel-card panel-premium">
+        <div class="section-head-row">
+          <div class="section-head-left">
+            <span class="section-icon-badge" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>
+            </span>
+            <div class="section-head-text">
+              <h2>Precios y pedidos</h2>
+              <span class="section-sub">${state.clients.length} ${state.clients.length === 1 ? 'cliente en ruta' : 'clientes en ruta'}</span>
+            </div>
+          </div>
         </div>
-      </div>
-
-      <div class="panel-card">
-        <h2>🥐 Otros Productos del Catálogo</h2>
-        <p class="field-hint">Productos extra que podés sumar en cualquier cliente (galletas, pan de salvado, prepizzas, etc.).</p>
-        ${catalogRows || '<p>Sin productos extra.</p>'}
-        <div style="margin-top:10px">
-          <button type="button" id="btn-add-catalog" class="btn btn-secondary">➕ Nuevo Producto</button>
-        </div>
+        <div class="price-client-grid">${clientPriceCards}</div>
       </div>
     `;
-
-    el('btn-apply-bulk-price').addEventListener('click', applyBulkPriceIncrease);
 
     container.querySelectorAll('[data-quick-bakery]').forEach((sel) => {
       sel.addEventListener('change', () => {
@@ -1163,7 +956,12 @@
         if (!client) return;
         client.bakeryId = sel.value;
         saveState();
-        showToast(`🏭 ${client.name} ahora es de ${getClientBakeryName(sel.value)}`);
+        const nextColor = getClientBakeryColor(client.bakeryId);
+        const cardEl = sel.closest('.price-client-card');
+        if (cardEl) cardEl.className = `price-client-card pcc-bakery-${nextColor}`;
+        const orderEl = container.querySelector(`[data-pcc-order="${client.id}"]`);
+        if (orderEl) orderEl.className = `pcc-order-pill pill-${nextColor}`;
+        showToast(`Panadería: ${client.name} → ${getClientBakeryName(sel.value)}`);
       });
     });
 
@@ -1173,7 +971,7 @@
         if (!client) return;
         client.breadType = sel.value;
         saveState();
-        showToast(`🥖 ${client.name}: ${getBreadTypeLabel(sel.value) || 'Sin especificar'}`);
+        showToast(`${client.name}: ${getBreadTypeLabel(sel.value) || 'Sin especificar'}`);
       });
     });
 
@@ -1201,13 +999,14 @@
       sel.addEventListener('change', () => {
         state.bakeries[Number(sel.dataset.bakeryColor)].color = sel.value;
         saveState();
+        renderEditPricesPanel();
       });
     });
     container.querySelectorAll('[data-bakery-cost]').forEach((inp) => {
       inp.addEventListener('change', () => {
         state.bakeries[Number(inp.dataset.bakeryCost)].costPerPan = Math.max(0, Number(inp.value) || 0);
         saveState();
-        showToast('💾 Costo de panadería actualizado');
+        showToast('Costo de panadería actualizado');
       });
     });
 
@@ -1230,35 +1029,6 @@
       state.settings.facturasCostPerDoc = Math.max(0, Number(e.target.value) || 0);
       saveState();
     });
-    el('cfg-split-two').addEventListener('change', (e) => {
-      state.settings.splitProfitInTwo = e.target.checked;
-      saveState();
-    });
-
-    container.querySelectorAll('[data-cat-name]').forEach((inp) => {
-      inp.addEventListener('change', () => {
-        state.catalog[Number(inp.dataset.catName)].name = inp.value.trim() || 'Producto';
-        saveState();
-      });
-    });
-    container.querySelectorAll('[data-cat-price]').forEach((inp) => {
-      inp.addEventListener('change', () => {
-        state.catalog[Number(inp.dataset.catPrice)].defaultPrice = Math.max(0, Number(inp.value) || 0);
-        saveState();
-      });
-    });
-    container.querySelectorAll('[data-cat-del]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.catalog.splice(Number(btn.dataset.catDel), 1);
-        saveState();
-        renderEditPricesPanel();
-      });
-    });
-    el('btn-add-catalog').addEventListener('click', () => {
-      state.catalog.push({ id: 'p_' + Date.now(), name: 'Nuevo Pan', defaultPrice: 2500 });
-      saveState();
-      renderEditPricesPanel();
-    });
   }
 
   function updateClientInlineField(clientId, field, rawVal) {
@@ -1266,31 +1036,15 @@
     if (!client) return;
     client[field] = Math.max(0, Number(rawVal) || 0);
     saveState();
-    showToast(`💾 Actualizado ${client.name}`);
-  }
-
-  function applyBulkPriceIncrease() {
-    const bakery = el('bulk-bakery').value;
-    const prod = el('bulk-product').value;
-    const type = el('bulk-type').value;
-    const val = Number(el('bulk-value').value) || 0;
-    if (val === 0) return;
-    if (!confirm('¿Confirmás aplicar este cambio de precio?')) return;
-
-    const field = prod === 'pan' ? 'panPrice' : 'factPrice';
-    let count = 0;
-    state.clients.forEach((c) => {
-      if (bakery !== 'all' && c.bakeryId !== bakery) return;
-      const base = Number(c[field]) || 0;
-      const next = type === 'fixed'
-        ? base + val
-        : Math.round((base * (1 + val / 100)) / 50) * 50;
-      c[field] = Math.max(0, next);
-      count++;
-    });
-    saveState();
-    renderEditPricesPanel();
-    showToast(`✅ Precios actualizados en ${count} clientes`);
+    const totalEl = document.querySelector(`[data-pcc-total="${client.id}"]`);
+    if (totalEl) totalEl.innerHTML = `Pedido: <strong>${formatCurrency(computeOrderTotal(client))}</strong>`;
+    const chipEl = document.querySelector(`[data-pcc-fact-chip="${client.id}"]`);
+    if (chipEl) {
+      chipEl.classList.toggle('has-fact', client.factQty > 0);
+      const labelSpan = chipEl.querySelector('span');
+      if (labelSpan) labelSpan.textContent = client.factQty > 0 ? `Facturas: ${formatQty(client.factQty)} doc` : 'Facturas';
+    }
+    showToast(`Actualizado ${client.name}`);
   }
 
   // =========================================================
@@ -1605,281 +1359,19 @@
   }
 
   // =========================================================
-  // RENDERING: MODO EDICIÓN — PRINT CENTER
-  // =========================================================
-
-  function renderPrintCenter() {
-    const container = el('print-center-container');
-    container.innerHTML = `
-      <div class="panel-card">
-        <h2>🖨️ Imprimir Hojas de Reparto para Papá</h2>
-        <div class="form-grid">
-          <label class="field">
-            <span>¿Qué hoja querés imprimir?</span>
-            <select id="pr-template">
-              <option value="route">📋 Hoja de Ruta Completa (para marcar en la calle)</option>
-              <option value="prices">🏭 Lista de Carga por Panadería y Precios</option>
-              <option value="debts">💳 Lista de Deudas / Fiados pendientes</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>Panadería</span>
-            <select id="pr-bakery">
-              <option value="all">Todas las panaderías</option>
-              ${state.bakeries.map((b) => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.name)}</option>`).join('')}
-            </select>
-          </label>
-          <label class="field">
-            <span>Ordenar Hoja de Ruta</span>
-            <select id="pr-groupby">
-              <option value="route">🚗 En orden de recorrido en la calle (#1, #2, #3...)</option>
-              <option value="bakery">🏭 Agrupado por Panadería (como el Excel)</option>
-            </select>
-          </label>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:14px;margin:12px 0">
-          <label class="toggle-chip">
-            <input type="checkbox" id="pr-inc-loc" ${ui.printIncludeLocation ? 'checked' : ''} />
-            <span>Incluir dirección y descripción de casa</span>
-          </label>
-          <label class="toggle-chip">
-            <input type="checkbox" id="pr-inc-notes" ${ui.printIncludeNotes ? 'checked' : ''} />
-            <span>Incluir características del cliente</span>
-          </label>
-          <label class="toggle-chip">
-            <input type="checkbox" id="pr-only-today" ${ui.printOnlyToday ? 'checked' : ''} />
-            <span>Solo clientes de hoy</span>
-          </label>
-        </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap">
-          <button type="button" id="btn-do-print" class="btn btn-primary btn-lg">🖨️ IMPRIMIR / GUARDAR PDF</button>
-          <button type="button" id="btn-print-back-reparto" class="btn btn-secondary btn-lg">🚚 Volver a Modo Papá</button>
-        </div>
-      </div>
-
-      <div class="panel-card">
-        <h3>Vista Previa de Impresión</h3>
-        <div id="print-preview-wrapper" class="print-preview-box"></div>
-      </div>
-    `;
-
-    el('pr-template').value = ui.printTemplate;
-    el('pr-bakery').value = ui.printBakery;
-    el('pr-groupby').value = ui.printGroupBy;
-
-    const refreshPreview = () => {
-      ui.printTemplate = el('pr-template').value;
-      ui.printBakery = el('pr-bakery').value;
-      ui.printGroupBy = el('pr-groupby').value;
-      ui.printIncludeLocation = el('pr-inc-loc').checked;
-      ui.printIncludeNotes = el('pr-inc-notes').checked;
-      ui.printOnlyToday = el('pr-only-today').checked;
-      const html = buildPrintHtml();
-      el('print-preview-wrapper').innerHTML = html;
-      el('print-area').innerHTML = html;
-    };
-
-    ['pr-template', 'pr-bakery', 'pr-groupby', 'pr-inc-loc', 'pr-inc-notes', 'pr-only-today'].forEach((id) => {
-      el(id).addEventListener('change', refreshPreview);
-    });
-
-    el('btn-do-print').addEventListener('click', () => {
-      el('print-area').innerHTML = buildPrintHtml();
-      window.print();
-    });
-
-    el('btn-print-back-reparto').addEventListener('click', () => {
-      ui.mode = 'reparto';
-      ui.pinUnlocked = false;
-      renderAll();
-    });
-
-    refreshPreview();
-  }
-
-  function renderPrintClientRow(c, showBakeryColumn) {
-    const orderTot = computeOrderTotal(c);
-    const locParts = [];
-    if (c.address) locParts.push(`<strong>${escapeHtml(c.address)}</strong>${c.zone ? ` (${escapeHtml(c.zone)})` : ''}`);
-    if (c.houseDesc) locParts.push(`Casa: ${escapeHtml(c.houseDesc)}`);
-    if (c.phone) locParts.push(`Tel: ${escapeHtml(c.phone)}`);
-
-    const noteParts = [...(c.traits || [])];
-    if (c.notes) noteParts.push(c.notes);
-    if (c.debtNote) noteParts.push(`Deuda: ${c.debtNote}`);
-
-    return `
-      <tr class="print-row-${escapeHtml(getClientBakeryColor(c.bakeryId))}">
-        <td style="width:32px;text-align:center"><strong>${c.order}</strong></td>
-        <td>
-          <strong style="font-size:14px">${escapeHtml(c.name)}</strong>
-          ${showBakeryColumn ? `<span style="margin-left:6px;padding:1px 6px;border:1px solid #333;font-size:11px;font-weight:700">${escapeHtml(getClientBakeryName(c.bakeryId))}</span>` : ''}
-          ${c.alias ? `<div><small>${escapeHtml(c.alias)}</small></div>` : ''}
-          ${ui.printIncludeLocation && locParts.length ? `<div style="margin-top:3px">${locParts.join('<br>')}</div>` : ''}
-          ${ui.printIncludeNotes && noteParts.length ? `<div style="margin-top:3px;font-style:italic">Ojo: ${escapeHtml(noteParts.join(' · '))}</div>` : ''}
-        </td>
-        <td style="width:130px">
-          <strong>${formatQty(c.panQty)} kg</strong> ${escapeHtml(getBreadTypeLabel(c.breadType))} (${formatCurrency(c.panPrice)})
-          ${c.factQty > 0 ? `<br><strong>${formatQty(c.factQty)} doc</strong> fact (${formatCurrency(c.factPrice)})` : ''}
-        </td>
-        <td style="width:95px">
-          <strong>${formatCurrency(orderTot)}</strong>
-          ${c.debt > 0 ? `<br><small>Debe: ${formatCurrency(c.debt)}</small>` : ''}
-        </td>
-        <td class="print-check-col">
-          <div><span class="print-box-line"></span> Pagó</div>
-          <div><span class="print-box-line"></span> Fiado</div>
-          <div><span class="print-box-line"></span> No pidió</div>
-        </td>
-      </tr>
-    `;
-  }
-
-  function buildPrintHtml() {
-    const todayLabel = new Date().toLocaleDateString('es-AR', {
-      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
-    });
-    const dayNum = String(new Date().getDay());
-
-    const clients = state.clients.filter((c) => {
-      if (ui.printBakery !== 'all' && c.bakeryId !== ui.printBakery) return false;
-      if (ui.printOnlyToday && !clientMatchesDay(c, dayNum)) return false;
-      return true;
-    });
-
-    if (ui.printTemplate === 'prices') {
-      const m = getSummaryMetrics();
-      const rows = clients.map((c) => `
-        <tr>
-          <td><strong>#${c.order}</strong></td>
-          <td><strong>${escapeHtml(c.name)}</strong><br><small>${escapeHtml(getClientBakeryName(c.bakeryId))}</small></td>
-          <td>${formatQty(c.panQty)} kg</td>
-          <td><strong>${formatCurrency(c.panPrice)}</strong></td>
-          <td>${c.factQty > 0 ? `${formatQty(c.factQty)} doc` : '—'}</td>
-          <td>${formatCurrency(c.factPrice)}</td>
-        </tr>
-      `).join('');
-
-      return `
-        <div class="print-sheet">
-          <div class="print-header">
-            <div>
-              <h1>🏭 Lista de Carga por Panadería y Precios</h1>
-              <div>${escapeHtml(todayLabel)}</div>
-            </div>
-            <div><strong>Total Pan: ${formatQty(m.plannedPanTotal)} kg · Facturas: ${formatQty(m.plannedFactTotal)} doc</strong></div>
-          </div>
-          <div style="margin-bottom:10px;padding:8px;border:1px solid #333">
-            <strong>Compra / Carga por Panadería:</strong><br>
-            ${m.bakeryLoads.map((b) => `${escapeHtml(b.name)}: <strong>${formatQty(b.plannedPan)} kg</strong> (A pagar: ${formatCurrency(b.costToPay)})`).join(' &nbsp;|&nbsp; ')}
-          </div>
-          <table class="print-table">
-            <thead>
-              <tr>
-                <th>#</th><th>Cliente</th><th>Pan Hab.</th><th>Precio Pan</th><th>Facturas</th><th>Precio Fact.</th>
-              </tr>
-            </thead>
-            <tbody>${rows}</tbody>
-          </table>
-        </div>
-      `;
-    }
-
-    if (ui.printTemplate === 'debts') {
-      const debtors = clients.filter((c) => c.debt > 0 || (c.debtNote && c.debtNote.trim()));
-      const totalDebt = debtors.reduce((s, c) => s + (Number(c.debt) || 0), 0);
-      const rows = debtors.map((c) => `
-        <tr>
-          <td>#${c.order}</td>
-          <td><strong>${escapeHtml(c.name)}</strong>${c.phone ? `<br>Tel: ${escapeHtml(c.phone)}` : ''}</td>
-          <td>${escapeHtml(c.address || '—')}</td>
-          <td><strong>${formatCurrency(c.debt)}</strong></td>
-          <td>${escapeHtml(c.debtNote || '')}</td>
-          <td style="width:120px"></td>
-        </tr>
-      `).join('');
-
-      return `
-        <div class="print-sheet">
-          <div class="print-header">
-            <div><h1>💳 Lista de Deudas / Cuenta Corriente</h1><div>${escapeHtml(todayLabel)}</div></div>
-            <div><strong>Total a cobrar: ${formatCurrency(totalDebt)}</strong></div>
-          </div>
-          <table class="print-table">
-            <thead>
-              <tr><th>#</th><th>Cliente</th><th>Dirección</th><th>Deuda</th><th>Nota</th><th>Abonó hoy ($)</th></tr>
-            </thead>
-            <tbody>${rows || '<tr><td colspan="6">No hay deudas registradas.</td></tr>'}</tbody>
-          </table>
-        </div>
-      `;
-    }
-
-    const totalPanAll = clients.reduce((s, c) => s + (Number(c.panQty) || 0), 0);
-    const totalFactAll = clients.reduce((s, c) => s + (Number(c.factQty) || 0), 0);
-
-    let bodyHtml = '';
-    if (ui.printGroupBy === 'bakery') {
-      const bakeriesToShow = ui.printBakery === 'all' ? state.bakeries : state.bakeries.filter((b) => b.id === ui.printBakery);
-      bodyHtml = bakeriesToShow.map((b) => {
-        const bClients = clients.filter((c) => c.bakeryId === b.id);
-        if (!bClients.length) return '';
-        const bPan = bClients.reduce((s, c) => s + (Number(c.panQty) || 0), 0);
-        const bSales = bClients.reduce((s, c) => s + computeOrderTotal(c), 0);
-        const bCost = Math.round(bPan * (Number(b.costPerPan) || 0));
-        return `
-          <div class="print-zone-title">${escapeHtml(b.name)} — ${formatQty(bPan)} kg pan · A pagar panadería: ${formatCurrency(bCost)} · Venta est.: ${formatCurrency(bSales)}</div>
-          <table class="print-table">
-            <thead>
-              <tr><th>#</th><th>Cliente / Dirección / Casa / Características</th><th>Pedido</th><th>Total</th><th>Estado</th></tr>
-            </thead>
-            <tbody>${bClients.map((c) => renderPrintClientRow(c, false)).join('')}</tbody>
-          </table>
-        `;
-      }).join('');
-    } else {
-      bodyHtml = `
-        <table class="print-table">
-          <thead>
-            <tr><th>#</th><th>Cliente / Panadería / Dirección / Características</th><th>Pedido</th><th>Total</th><th>Estado</th></tr>
-          </thead>
-          <tbody>${clients.map((c) => renderPrintClientRow(c, true)).join('')}</tbody>
-        </table>
-      `;
-    }
-
-    return `
-      <div class="print-sheet">
-        <div class="print-header">
-          <div>
-            <h1>🥖 Hoja de Ruta — Reparto de Pan</h1>
-            <div>${escapeHtml(todayLabel)}</div>
-          </div>
-          <div style="text-align:right">
-            <strong>Carga total: ${formatQty(totalPanAll)} kg pan · ${formatQty(totalFactAll)} doc. facturas</strong><br>
-            <small>Clientes en hoja: ${clients.length}</small>
-          </div>
-        </div>
-        ${bodyHtml}
-      </div>
-    `;
-  }
-
-  // =========================================================
   // MODALS: CLIENT EDITOR, JUMP STOP, DEBT PAYMENT, PIN
   // =========================================================
 
   function openClientModal(clientId) {
     const client = clientId ? state.clients.find((c) => c.id === clientId) : null;
-    el('client-modal-title').textContent = client ? `Editar: ${client.name}` : '➕ Nuevo Cliente';
+    const bakeryId = client ? client.bakeryId : state.bakeries[0].id;
+    el('client-modal-title').textContent = client ? `Editar: ${client.name}` : 'Nuevo Cliente';
     el('cf-id').value = client ? client.id : '';
     el('cf-name').value = client ? client.name : '';
-    populateBakerySelect(el('cf-bakery'), client ? client.bakeryId : state.bakeries[0].id, null);
-    el('cf-phone').value = client ? client.phone : '';
+    populateBakerySelect(el('cf-bakery'), bakeryId, null);
     el('cf-address').value = client ? client.address : '';
     el('cf-house').value = client ? client.houseDesc : '';
     el('cf-coords').value = client ? client.coords : '';
-    el('cf-notes').value = client ? client.notes : '';
     el('cf-pan-qty').value = client ? client.panQty : 1;
     el('cf-bread-type').value = client ? (client.breadType || '') : '';
     el('cf-pan-price').value = client ? client.panPrice : 2850;
@@ -1888,78 +1380,24 @@
     el('cf-debt').value = client ? client.debt : 0;
     el('cf-debt-note').value = client ? client.debtNote : '';
 
-    const selectedTraits = new Set(client ? client.traits : []);
-    const tagsEl = el('cf-tags-container');
-    tagsEl.innerHTML = PRESET_TRAITS.map((t) => `
-      <button type="button" class="tag-option ${selectedTraits.has(t) ? 'selected' : ''}" data-trait="${escapeHtml(t)}">${escapeHtml(t)}</button>
-    `).join('');
-    tagsEl.querySelectorAll('.tag-option').forEach((btn) => {
-      btn.addEventListener('click', () => btn.classList.toggle('selected'));
-    });
-
-    const allDays = client ? client.allDays : true;
-    const selectedDays = new Set(client ? client.days : [0, 1, 2, 3, 4, 5, 6]);
-    el('cf-all-days').checked = allDays;
-    const daysEl = el('cf-days-picker');
-    daysEl.classList.toggle('hidden', allDays);
-    daysEl.innerHTML = DAYS_OF_WEEK.map((d) => `
-      <button type="button" class="day-btn ${selectedDays.has(d.id) ? 'selected' : ''}" data-day-id="${d.id}">${d.short}</button>
-    `).join('');
-    daysEl.querySelectorAll('.day-btn').forEach((btn) => {
-      btn.addEventListener('click', () => btn.classList.toggle('selected'));
-    });
-
-    renderClientFormExtras(client ? client.extras : []);
     el('client-modal').classList.remove('hidden');
-  }
-
-  function renderClientFormExtras(extras) {
-    const list = el('cf-extras-list');
-    list.innerHTML = (extras || []).map((ex, i) => `
-      <div class="extra-edit-row" data-extra-row="${i}">
-        <input type="text" class="ex-name" value="${escapeHtml(ex.name)}" placeholder="Producto" />
-        <input type="number" class="ex-qty" value="${ex.qty}" min="0" step="0.5" placeholder="Cant." />
-        <input type="number" class="ex-price" value="${ex.price}" min="0" step="50" placeholder="Precio $" />
-        <button type="button" class="btn btn-danger btn-sm ex-del">✕</button>
-      </div>
-    `).join('');
-    list.querySelectorAll('.ex-del').forEach((btn) => {
-      btn.addEventListener('click', () => btn.closest('.extra-edit-row').remove());
-    });
   }
 
   function saveClientForm(e) {
     e.preventDefault();
     const id = el('cf-id').value;
-    const traits = Array.from(el('cf-tags-container').querySelectorAll('.tag-option.selected')).map((b) => b.dataset.trait);
-    const allDays = el('cf-all-days').checked;
-    const days = allDays
-      ? [0, 1, 2, 3, 4, 5, 6]
-      : Array.from(el('cf-days-picker').querySelectorAll('.day-btn.selected')).map((b) => Number(b.dataset.dayId));
-
-    const extras = Array.from(el('cf-extras-list').querySelectorAll('.extra-edit-row')).map((row) => ({
-      name: row.querySelector('.ex-name').value.trim() || 'Otro',
-      qty: Number(row.querySelector('.ex-qty').value) || 0,
-      price: Number(row.querySelector('.ex-price').value) || 0
-    })).filter((ex) => ex.name);
 
     const data = {
       name: el('cf-name').value.trim(),
       bakeryId: el('cf-bakery').value,
-      phone: el('cf-phone').value.trim(),
       address: el('cf-address').value.trim(),
       houseDesc: el('cf-house').value.trim(),
       coords: el('cf-coords').value.trim(),
-      traits,
-      notes: el('cf-notes').value.trim(),
       breadType: el('cf-bread-type').value,
       panQty: Math.max(0, Number(el('cf-pan-qty').value) || 0),
       panPrice: Math.max(0, Number(el('cf-pan-price').value) || 0),
       factQty: Math.max(0, Number(el('cf-fact-qty').value) || 0),
       factPrice: Math.max(0, Number(el('cf-fact-price').value) || 0),
-      extras,
-      allDays,
-      days,
       debt: Math.max(0, Number(el('cf-debt').value) || 0),
       debtNote: el('cf-debt-note').value.trim()
     };
@@ -1974,6 +1412,14 @@
       const newClient = {
         id: 'c_' + Date.now(),
         order: state.clients.length + 1,
+        alias: '',
+        zone: '',
+        phone: '',
+        traits: [],
+        notes: '',
+        extras: [],
+        allDays: true,
+        days: [0, 1, 2, 3, 4, 5, 6],
         ...data
       };
       state.clients.push(newClient);
@@ -2092,6 +1538,8 @@
     document.querySelectorAll('.reparto-tab').forEach((b) => {
       b.classList.toggle('active', b.dataset.tab === nextTab);
     });
+    if (el('route-strip')) el('route-strip').classList.toggle('hidden', nextTab !== 'guided');
+    if (el('reparto-header')) el('reparto-header').classList.toggle('is-debts', nextTab !== 'guided');
     el('guided-panel').classList.toggle('hidden', nextTab !== 'guided');
     el('debts-panel').classList.toggle('hidden', nextTab !== 'debts');
 
@@ -2100,8 +1548,8 @@
   }
 
   function switchEditTab(etabName) {
-    const nextTab = (etabName === 'prices' || etabName === 'print') ? etabName : 'clients';
-    if (nextTab !== 'print' && state.settings.editPinEnabled && !ui.pinUnlocked) {
+    const nextTab = etabName === 'prices' ? 'prices' : 'clients';
+    if (state.settings.editPinEnabled && !ui.pinUnlocked) {
       requestEditAccess(() => switchEditTab(nextTab));
       return;
     }
@@ -2109,13 +1557,13 @@
     document.querySelectorAll('.edit-tab').forEach((b) => {
       b.classList.toggle('active', b.dataset.etab === nextTab);
     });
+    if (el('edit-toolbar')) el('edit-toolbar').classList.toggle('hidden', nextTab !== 'clients');
+    if (el('edit-header')) el('edit-header').classList.toggle('is-compact', nextTab !== 'clients');
     el('edit-clients-panel').classList.toggle('hidden', nextTab !== 'clients');
     el('edit-prices-panel').classList.toggle('hidden', nextTab !== 'prices');
-    el('edit-print-panel').classList.toggle('hidden', nextTab !== 'print');
 
     if (nextTab === 'clients') renderEditClientsPanel();
-    else if (nextTab === 'prices') renderEditPricesPanel();
-    else if (nextTab === 'print') renderPrintCenter();
+    else renderEditPricesPanel();
   }
 
   function renderReparto() {
@@ -2149,7 +1597,6 @@
       if (ui.mode === 'reparto') {
         requestEditAccess(() => {
           ui.mode = 'edicion';
-          if (ui.editTab === 'print') ui.editTab = 'clients';
           renderAll();
         });
       } else {
@@ -2157,12 +1604,6 @@
         ui.pinUnlocked = false;
         renderAll();
       }
-    });
-
-    el('btn-open-print').addEventListener('click', () => {
-      ui.mode = 'edicion';
-      ui.editTab = 'print';
-      renderAll();
     });
 
     el('btn-confirm-url-import').addEventListener('click', () => {
@@ -2194,44 +1635,28 @@
     });
 
     el('btn-add-client').addEventListener('click', () => openClientModal(null));
-    el('edit-client-search').addEventListener('input', (e) => {
-      ui.editSearch = e.target.value;
-      renderEditClientsPanel();
-    });
     el('edit-bakery-filter').addEventListener('change', (e) => {
       ui.editBakery = e.target.value;
       renderEditClientsPanel();
     });
 
     el('client-form').addEventListener('submit', saveClientForm);
-    el('cf-all-days').addEventListener('change', (e) => {
-      el('cf-days-picker').classList.toggle('hidden', e.target.checked);
-    });
-    el('btn-add-client-extra').addEventListener('click', () => {
-      const def = state.catalog[0] || { name: 'Otro producto', defaultPrice: 2000 };
-      const currentRows = Array.from(el('cf-extras-list').querySelectorAll('.extra-edit-row')).map((row) => ({
-        name: row.querySelector('.ex-name').value,
-        qty: Number(row.querySelector('.ex-qty').value) || 0,
-        price: Number(row.querySelector('.ex-price').value) || 0
-      }));
-      currentRows.push({ name: def.name, qty: 1, price: def.defaultPrice });
-      renderClientFormExtras(currentRows);
-    });
     el('btn-get-gps').addEventListener('click', () => {
       if (!navigator.geolocation) {
         alert('Este dispositivo no permite obtener ubicación GPS.');
         return;
       }
       const btn = el('btn-get-gps');
-      btn.textContent = '⏳ Buscando ubicación...';
+      const labelEl = btn.querySelector('span') || btn;
+      labelEl.textContent = 'Buscando...';
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           el('cf-coords').value = `${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`;
-          btn.textContent = '✅ ¡Ubicación GPS capturada!';
-          setTimeout(() => { btn.textContent = '📍 Guardar mi ubicación GPS actual'; }, 2500);
+          labelEl.textContent = 'GPS guardado';
+          setTimeout(() => { labelEl.textContent = 'Usar mi GPS'; }, 2500);
         },
         () => {
-          btn.textContent = '📍 Guardar mi ubicación GPS actual';
+          labelEl.textContent = 'Usar mi GPS';
           alert('No se pudo obtener el GPS. Revisá que la ubicación esté prendida en el celular.');
         },
         { enableHighAccuracy: true, timeout: 10000 }

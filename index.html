@@ -18,7 +18,6 @@
           <h1 class="brand-title">Reparto de Pan</h1>
         </div>
         <div class="header-actions">
-          <button type="button" id="btn-open-print" class="btn btn-outline-light btn-sm" title="Imprimir">🖨️</button>
           <button type="button" id="btn-toggle-mode" class="btn btn-mode btn-sm">✏️ Editar</button>
         </div>
       </div>
@@ -48,29 +47,44 @@
          MODO PAPÁ (REPARTO)
     ========================================================== -->
     <main id="reparto-view" class="main-content no-print">
-      <!-- Navigation Tabs for Dad -->
-      <nav class="reparto-tabs" aria-label="Secciones de reparto">
-        <button type="button" class="reparto-tab active" data-tab="guided">📍 Ruta</button>
-        <button type="button" class="reparto-tab" data-tab="debts">💳 Deudas</button>
-      </nav>
+      <!-- Unified Route Header -->
+      <section id="reparto-header" class="reparto-header" aria-label="Control de reparto">
+        <nav class="reparto-tabs" aria-label="Secciones de reparto">
+          <button type="button" class="reparto-tab active" data-tab="guided">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+            <span>Ruta</span>
+          </button>
+          <button type="button" class="reparto-tab" data-tab="debts">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+            <span>Deudas</span>
+          </button>
+        </nav>
 
-      <!-- TAB 1: GUIDED STOP BY STOP -->
-      <section id="guided-panel" class="tab-panel active">
-        <div class="route-strip">
+        <div id="route-strip" class="route-strip">
           <div class="compact-top-row">
             <div class="progress-info-inline">
+              <span class="stop-status-dot" aria-hidden="true"></span>
               <strong id="progress-label">Parada 1 de 25</strong>
             </div>
             <div class="compact-btn-group">
-              <button type="button" id="btn-jump-stop" class="btn-link-pill">🔎 Elegir</button>
-              <button type="button" id="btn-reset-day-top" class="btn-link-pill">🔄 Reiniciar día</button>
+              <button type="button" id="btn-jump-stop" class="btn-header-action btn-header-choose">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <span>Elegir</span>
+              </button>
+              <button type="button" id="btn-reset-day-top" class="btn-header-action btn-header-reset">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                <span>Reiniciar día</span>
+              </button>
             </div>
           </div>
           <div class="progress-track">
             <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
           </div>
         </div>
+      </section>
 
+      <!-- TAB 1: GUIDED STOP BY STOP -->
+      <section id="guided-panel" class="tab-panel active">
         <div id="guided-card-container"></div>
       </section>
 
@@ -84,32 +98,36 @@
          MODO EDICIÓN (ADMIN / HIJO)
     ========================================================== -->
     <main id="edicion-view" class="main-content hidden no-print">
-      <nav class="edit-tabs" aria-label="Secciones de edición">
-        <button type="button" class="edit-tab active" data-etab="clients">👥 Clientes y Ruta</button>
-        <button type="button" class="edit-tab" data-etab="prices">🥖 Precios y Panaderías</button>
-      </nav>
+      <!-- Unified Edit Header -->
+      <section id="edit-header" class="edit-header" aria-label="Control de edición">
+        <nav class="edit-tabs" aria-label="Secciones de edición">
+          <button type="button" class="edit-tab active" data-etab="clients">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span>Clientes y Ruta</span>
+          </button>
+          <button type="button" class="edit-tab" data-etab="prices">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            <span>Precios y Costos</span>
+          </button>
+        </nav>
+
+        <div id="edit-toolbar" class="edit-toolbar">
+          <select id="edit-bakery-filter" class="edit-bakery-select"></select>
+          <button type="button" id="btn-add-client" class="btn-edit-add">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            <span>Agregar Cliente</span>
+          </button>
+        </div>
+      </section>
 
       <!-- EDIT TAB 1: CLIENTS -->
       <section id="edit-clients-panel" class="edit-panel active">
-        <div class="edit-toolbar">
-          <button type="button" id="btn-add-client" class="btn btn-primary btn-lg">➕ Agregar Cliente</button>
-          <input type="search" id="edit-client-search" class="big-input" placeholder="🔍 Buscar cliente..." />
-          <select id="edit-bakery-filter" class="big-select"></select>
-        </div>
-        <p class="helper-note">
-          💡 Usá <strong>⬆️ Subir</strong> y <strong>⬇️ Bajar</strong> para poner a los clientes en el <strong>orden real de la calle</strong> (aunque les lleves pan de distintas panaderías).
-        </p>
         <div id="edit-clients-list" class="edit-clients-list"></div>
       </section>
 
       <!-- EDIT TAB 2: PRICES & PRODUCTS -->
       <section id="edit-prices-panel" class="edit-panel hidden">
         <div id="prices-editor-container"></div>
-      </section>
-
-      <!-- EDIT PANEL: PRINT CENTER (opened from header print button) -->
-      <section id="edit-print-panel" class="edit-panel hidden">
-        <div id="print-center-container"></div>
       </section>
     </main>
 
@@ -120,130 +138,135 @@
     <div id="client-modal" class="modal hidden no-print" role="dialog" aria-modal="true" aria-labelledby="client-modal-title">
       <div class="modal-backdrop" data-close-modal="client-modal"></div>
       <div class="modal-card modal-large">
-        <div class="modal-header">
+        <div class="modal-header modal-header-client">
           <h2 id="client-modal-title">Editar Cliente</h2>
-          <button type="button" class="btn-close-modal" data-close-modal="client-modal" aria-label="Cerrar">✕</button>
+          <button type="button" class="btn-close-modal btn-close-client" data-close-modal="client-modal" aria-label="Cerrar">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
-        <form id="client-form" class="modal-body">
-          <input type="hidden" id="cf-id" />
+        <form id="client-form" class="modal-form">
+          <div class="modal-body modal-body-tinted">
+            <input type="hidden" id="cf-id" />
 
-          <fieldset class="form-section">
-            <legend>1. Datos del Cliente y Panadería</legend>
-            <div class="form-grid">
-              <label class="field">
-                <span>Nombre o Negocio *</span>
-                <input type="text" id="cf-name" required placeholder="Ej: Carnicería Don José" />
-              </label>
-              <label class="field">
-                <span>Panadería que le provee</span>
-                <select id="cf-bakery"></select>
-              </label>
-              <label class="field field-full">
-                <span>Teléfono / WhatsApp</span>
-                <input type="tel" id="cf-phone" placeholder="Ej: 1122334455" />
-              </label>
-            </div>
-          </fieldset>
+            <section class="form-section-card">
+              <div class="fsc-head">
+                <span class="fsc-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                </span>
+                <h3>Datos básicos</h3>
+              </div>
+              <div class="form-grid form-grid-basic">
+                <label class="field">
+                  <span>Nombre o negocio *</span>
+                  <input type="text" id="cf-name" required placeholder="Ej: Don José" />
+                </label>
+                <label class="field">
+                  <span>Panadería</span>
+                  <select id="cf-bakery" class="modal-select-clean"></select>
+                </label>
+              </div>
+            </section>
 
-          <fieldset class="form-section">
-            <legend>2. Dirección y Cómo Reconocer la Casa</legend>
-            <div class="form-grid">
-              <label class="field field-full">
-                <span>Dirección (calle, altura, barrio/localidad)</span>
-                <input type="text" id="cf-address" placeholder="Ej: Av. San Martín 452, Barrio Centro" />
-              </label>
-              <label class="field field-full">
-                <span>Descripción de la casa / Local (muy útil para papá)</span>
-                <textarea id="cf-house" rows="2" placeholder="Ej: Casa rejas verdes, portón de chapa marrón, al lado del kiosco. Tocar bocina 2 veces."></textarea>
-              </label>
-              <div class="field field-full gps-row">
-                <div class="gps-inputs">
-                  <label class="field">
-                    <span>Ubicación GPS (opcional, exacto a la puerta)</span>
-                    <input type="text" id="cf-coords" placeholder="Ej: -34.6037, -58.3816 o link de Maps" />
-                  </label>
+            <section class="form-section-card">
+              <div class="fsc-head">
+                <span class="fsc-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                </span>
+                <h3>Ubicación y entrega</h3>
+              </div>
+              <div class="form-grid">
+                <label class="field field-full">
+                  <span>Dirección</span>
+                  <input type="text" id="cf-address" placeholder="Ej: Av. San Martín 452, Barrio Centro" />
+                </label>
+                <label class="field field-full">
+                  <span>Descripción de la casa</span>
+                  <textarea id="cf-house" rows="2" placeholder="Ej: Rejas verdes, portón marrón, al lado del kiosco"></textarea>
+                </label>
+                <div class="field field-full">
+                  <span>Ubicación GPS</span>
+                  <div class="gps-inline-row">
+                    <input type="text" id="cf-coords" placeholder="Coordenadas o link de Maps" />
+                    <button type="button" id="btn-get-gps" class="btn-gps-action">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+                      <span>Usar mi GPS</span>
+                    </button>
+                  </div>
                 </div>
-                <button type="button" id="btn-get-gps" class="btn btn-info">
-                  📍 Guardar mi ubicación GPS actual
-                </button>
               </div>
-            </div>
-          </fieldset>
+            </section>
 
-          <fieldset class="form-section">
-            <legend>3. Características del Cliente y Avisos</legend>
-            <p class="field-hint">Tocá las etiquetas que apliquen para que papá las vea en grande:</p>
-            <div id="cf-tags-container" class="tag-picker"></div>
-            <label class="field field-full">
-              <span>Notas / Características especiales (horarios, carácter, preferencias)</span>
-              <textarea id="cf-notes" rows="2" placeholder="Ej: Llegar antes de las 9:30. Quiere pan bien cocido. Si no atiende dejar en el canasto."></textarea>
-            </label>
-          </fieldset>
-
-          <fieldset class="form-section">
-            <legend>4. Pedido Habitual y Precios de este Cliente</legend>
-            <div class="form-grid">
-              <label class="field field-full">
-                <span>Tipo de pan (leña / rotativo)</span>
-                <select id="cf-bread-type">
-                  <option value="">Sin especificar</option>
-                  <option value="lena">Pan de leña</option>
-                  <option value="rotativo">Pan rotativo</option>
-                  <option value="ambos">Pan de leña y rotativo</option>
-                </select>
-              </label>
-              <label class="field">
-                <span>Pan habitual (kg / unid)</span>
-                <input type="number" id="cf-pan-qty" min="0" step="0.5" />
-              </label>
-              <label class="field">
-                <span>Precio Pan ($)</span>
-                <input type="number" id="cf-pan-price" min="0" step="50" />
-              </label>
-              <label class="field">
-                <span>Facturas habituales (docenas)</span>
-                <input type="number" id="cf-fact-qty" min="0" step="0.5" />
-              </label>
-              <label class="field">
-                <span>Precio Facturas ($ / doc)</span>
-                <input type="number" id="cf-fact-price" min="0" step="100" />
-              </label>
-            </div>
-
-            <div class="extra-items-edit">
-              <div class="subsection-head">
-                <strong>Otros productos habituales (opcional)</strong>
-                <button type="button" id="btn-add-client-extra" class="btn btn-sm btn-secondary">➕ Agregar producto</button>
+            <section class="form-section-card">
+              <div class="fsc-head">
+                <span class="fsc-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+                </span>
+                <h3>Pedido habitual</h3>
               </div>
-              <div id="cf-extras-list"></div>
-            </div>
+              <div class="form-grid">
+                <label class="field field-full">
+                  <span>Tipo de pan</span>
+                  <select id="cf-bread-type" class="modal-select-clean">
+                    <option value="">Sin especificar</option>
+                    <option value="lena">Pan de leña</option>
+                    <option value="rotativo">Pan rotativo</option>
+                    <option value="ambos">Pan de leña y rotativo</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Pan (kg)</span>
+                  <input type="number" id="cf-pan-qty" min="0" step="0.5" class="num-input-compact" />
+                </label>
+                <label class="field">
+                  <span>Precio pan</span>
+                  <div class="prefix-num-box modal-num-box">
+                    <span class="prefix-sym">$</span>
+                    <input type="number" id="cf-pan-price" min="0" step="50" class="num-input-compact" />
+                  </div>
+                </label>
+                <label class="field">
+                  <span>Facturas (doc)</span>
+                  <input type="number" id="cf-fact-qty" min="0" step="0.5" class="num-input-compact" />
+                </label>
+                <label class="field">
+                  <span>Precio docena</span>
+                  <div class="prefix-num-box modal-num-box">
+                    <span class="prefix-sym">$</span>
+                    <input type="number" id="cf-fact-price" min="0" step="100" class="num-input-compact" />
+                  </div>
+                </label>
+              </div>
+            </section>
 
-            <div class="days-config">
-              <label class="toggle-chip">
-                <input type="checkbox" id="cf-all-days" checked />
-                <span>Repartir todos los días</span>
-              </label>
-              <div id="cf-days-picker" class="days-picker hidden"></div>
-            </div>
-          </fieldset>
+            <section class="form-section-card">
+              <div class="fsc-head">
+                <span class="fsc-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+                </span>
+                <h3>Deuda</h3>
+              </div>
+              <div class="form-grid form-grid-debt">
+                <label class="field">
+                  <span>Saldo</span>
+                  <div class="prefix-num-box modal-num-box">
+                    <span class="prefix-sym">$</span>
+                    <input type="number" id="cf-debt" min="0" step="100" class="num-input-compact" />
+                  </div>
+                </label>
+                <label class="field">
+                  <span>Nota</span>
+                  <input type="text" id="cf-debt-note" placeholder="Ej: Paga los viernes" />
+                </label>
+              </div>
+            </section>
+          </div>
 
-          <fieldset class="form-section">
-            <legend>5. Deuda / Cuenta Corriente</legend>
-            <div class="form-grid">
-              <label class="field">
-                <span>Deuda actual acumulada ($)</span>
-                <input type="number" id="cf-debt" min="0" step="100" />
-              </label>
-              <label class="field">
-                <span>Nota sobre la deuda</span>
-                <input type="text" id="cf-debt-note" placeholder="Ej: Paga los viernes / Viene de semana pasada" />
-              </label>
-            </div>
-          </fieldset>
-
-          <div class="modal-footer">
-            <button type="button" class="btn btn-secondary btn-lg" data-close-modal="client-modal">Cancelar</button>
-            <button type="submit" class="btn btn-success btn-lg">💾 Guardar Cliente</button>
+          <div class="modal-footer modal-footer-client">
+            <button type="button" class="btn btn-secondary" data-close-modal="client-modal">Cancelar</button>
+            <button type="submit" class="btn btn-primary btn-save-client">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+              <span>Guardar</span>
+            </button>
           </div>
         </form>
       </div>
@@ -324,9 +347,6 @@
       </div>
     </div>
   </div>
-
-  <!-- PRINTABLE OUTPUT AREA -->
-  <section id="print-area" class="print-only-area"></section>
 
   <script src="./data.js"></script>
   <script src="./app.js"></script>
